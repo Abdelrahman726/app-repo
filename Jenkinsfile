@@ -5,12 +5,31 @@ pipeline {
     GITOPS_REPO = 'github.com/Abdelrahman726/gitops-repo.git'
   }
   stages {
+    
+    stage('Lint') {
+      steps {
+        sh 'docker run --rm -i hadolint/hadolint < Dockerfile'
+      }
+    }
     stage('Build') {
       steps {
         script {
           env.TAG = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
         }
         sh 'docker build -t $IMAGE:$TAG .'
+      }
+    }
+
+    stage('Scan') {
+      steps {
+        sh '''
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v trivy-cache:/root/.cache/ \
+            aquasec/trivy:latest image \
+            --severity CRITICAL,HIGH --ignore-unfixed \
+            --exit-code 0 $IMAGE:$TAG
+        '''
       }
     }
     stage('Push') {
